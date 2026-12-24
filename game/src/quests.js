@@ -115,9 +115,19 @@ export function nearestInteraction(state) {
   const near = (x, y, r) => dist(hero.x, hero.y, x, y) < r;
   if (hero.mode === 'horse') return { action: 'dismount', prompt: '[E] Dismount Comet' };
   if (hero.mode === 'boat') {
-    return near(4120, 2520, 260) || near(2850, 2050, 520)
+    return near(4280, 2520, 320)
       ? { action: 'dock', prompt: '[E] Dock the Gullwing' }
       : { action: 'dock', prompt: '[E] Step ashore' };
+  }
+  for (const stone of state.pickups.waystones) {
+    if (near(stone.x, stone.y, 104)) {
+      return {
+        action: 'waystone', stone,
+        prompt: stone.attuned
+          ? `[E] ◆ Fast travel from ${stone.name}`
+          : `[E] ◆ Attune ${stone.name} Waystone (heal)`,
+      };
+    }
   }
   for (const npc of state.villagers) {
     if (near(npc.x, npc.y, 92)) return { action: 'talk', npc, prompt: `[E] Talk to ${npc.name}` };

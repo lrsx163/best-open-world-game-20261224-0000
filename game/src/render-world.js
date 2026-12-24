@@ -67,6 +67,27 @@ export function drawTerrain(ctx, state) {
   ctx.arc(3500, 3150, 120, 0, Math.PI * 2);
   ctx.fillStyle = '#4a90b8';
   ctx.fill();
+  // Harbor canal to the sea, with stone banks.
+  ctx.fillStyle = '#8d9299';
+  ctx.fillRect(3970, 2412, WORLD.w - 3970, 216);
+  ctx.fillStyle = '#4a90b8';
+  ctx.fillRect(3980, 2428, WORLD.w - 3980, 184);
+  ctx.fillStyle = '#5fa8cc';
+  ctx.fillRect(3980, 2460, WORLD.w - 3980, 120);
+  // Foam lines rolling along the east coast and canal banks.
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const y = 140 + i * 265 + Math.sin(state.time * 1.7 + i * 2.1) * 16;
+    if (!visible(state, 4790, y, 160)) continue;
+    ctx.beginPath(); ctx.moveTo(4772, y); ctx.quadraticCurveTo(4810, y + 42, 4776, y + 92); ctx.stroke();
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = 4080 + i * 130 + Math.sin(state.time * 2.2 + i) * 12;
+    if (!visible(state, x, 2520, 120)) continue;
+    ctx.beginPath(); ctx.moveTo(x, 2446); ctx.lineTo(x + 52, 2446); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 26, 2594); ctx.lineTo(x + 78, 2594); ctx.stroke();
+  }
 
   // Animated sparkle on water.
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
@@ -85,13 +106,50 @@ export function drawTerrain(ctx, state) {
     pathStroke(ctx, road, 4, 'rgba(120,90,50,0.55)', [26, 30]);
   }
 
-  // Wheat fields by the windmill.
+  // Wheat fields by the windmill, and crop rows south of Emberford.
   ctx.fillStyle = '#e3c46a';
   ctx.fillRect(430, 1980, 430, 260);
   ctx.strokeStyle = 'rgba(160,120,40,0.6)';
   ctx.lineWidth = 3;
   for (let x = 450; x < 850; x += 34) {
     ctx.beginPath(); ctx.moveTo(x, 1990); ctx.lineTo(x + 14, 2230); ctx.stroke();
+  }
+  const cropBands = ['#7fae4e', '#a8c95e', '#6d9d44', '#c2d977'];
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = cropBands[i];
+    ctx.fillRect(560 + i * 8, 2680 + i * 86, 620, 78);
+  }
+  ctx.strokeStyle = 'rgba(70,110,45,0.55)';
+  for (let x = 590; x < 1160; x += 42) {
+    ctx.beginPath(); ctx.moveTo(x, 2690); ctx.lineTo(x, 3010); ctx.stroke();
+  }
+  // Cliff bands give the ash and snow regions readable relief.
+  ctx.strokeStyle = 'rgba(60,44,36,0.4)';
+  ctx.lineWidth = 9;
+  for (let i = 0; i < 9; i++) {
+    const y = 180 + i * 165;
+    ctx.beginPath();
+    ctx.moveTo(3680 + (i % 3) * 260, y);
+    ctx.quadraticCurveTo(4150, y + 70, 4720, y - 24);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  for (let i = 0; i < 7; i++) {
+    const y = 160 + i * 180;
+    ctx.beginPath();
+    ctx.moveTo(2020 + (i % 3) * 300, y);
+    ctx.quadraticCurveTo(2620, y + 64, 3380, y - 18);
+    ctx.stroke();
+  }
+  // Dune ridges in the Golden Dunes.
+  ctx.strokeStyle = 'rgba(180,140,70,0.55)';
+  ctx.lineWidth = 7;
+  for (let i = 0; i < 8; i++) {
+    const y = 2520 + i * 140;
+    ctx.beginPath();
+    ctx.moveTo(2420 + (i % 4) * 220, y);
+    ctx.quadraticCurveTo(3300, y - 66, 4520, y + 22);
+    ctx.stroke();
   }
   // Town plaza.
   ctx.fillStyle = '#c9b48a';
@@ -350,6 +408,11 @@ export function drawLandmarks(ctx, state) {
       ctx.fillStyle = '#8c6a42';
       ctx.fillRect(-40, 30, 330, 26);
       for (let x = -20; x < 280; x += 52) ctx.fillRect(x, 52, 12, 44);
+      // South pier reaching the canal where the Gullwing moors.
+      ctx.fillRect(120, 56, 30, 150);
+      for (let y = 76; y < 200; y += 44) ctx.fillRect(104, y, 62, 10);
+      ctx.fillStyle = '#ffd76b';
+      ctx.beginPath(); ctx.arc(135, 66, 9, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#a84a38'; ctx.fillRect(-190, -70, 130, 100);
       ctx.fillStyle = '#5a3d24';
       ctx.beginPath(); ctx.moveTo(-204, -68); ctx.lineTo(-125, -128); ctx.lineTo(-46, -68); ctx.closePath(); ctx.fill();
@@ -391,6 +454,36 @@ export function drawLandmarks(ctx, state) {
       ctx.closePath(); ctx.fill();
     }
     label(ctx, '⚔ BANDIT CAMP', 3300, 2180, 24);
+  }
+}
+
+// Drifting cloud shadows and birds: the world feels alive at any zoom.
+export function drawAmbientLife(ctx, state) {
+  const cam = state.camera;
+  ctx.fillStyle = 'rgba(30,50,40,0.13)';
+  for (let i = 0; i < 5; i++) {
+    const x = cam.x + ((i * 613 + state.time * 34) % (cam.viewW + 700)) - 350;
+    const y = cam.y + ((i * 389) % Math.max(1, cam.viewH));
+    ctx.beginPath(); ctx.ellipse(x, y, 260, 96, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 150, y + 30, 180, 70, 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(28,40,52,0.8)';
+  ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const x = cam.x + ((i * 457 + state.time * 72) % (cam.viewW + 300)) - 150;
+    const y = cam.y + 90 + ((i * 173) % 340) + Math.sin(state.time * 2 + i) * 14;
+    const flap = Math.sin(state.time * 9 + i * 2) * 9;
+    ctx.beginPath();
+    ctx.moveTo(x - 17, y + flap); ctx.quadraticCurveTo(x, y - 7, x, y);
+    ctx.quadraticCurveTo(x, y - 7, x + 17, y + flap);
+    ctx.stroke();
+  }
+  // Fireflies / pollen motes drifting over the grass.
+  ctx.fillStyle = 'rgba(255,240,170,0.75)';
+  for (let i = 0; i < 26; i++) {
+    const x = cam.x + ((i * 331 + Math.sin(state.time * 0.9 + i) * 60) % Math.max(1, cam.viewW));
+    const y = cam.y + ((i * 211 + Math.cos(state.time * 0.7 + i) * 40) % Math.max(1, cam.viewH));
+    ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
   }
 }
 

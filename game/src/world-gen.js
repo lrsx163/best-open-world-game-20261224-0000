@@ -44,8 +44,14 @@ export function inSea(x, y) {
   return x > 4780 || (x > 4550 && y > 2650) || y > 3620;
 }
 
+// The harbor canal: a dredged channel from Tidewater Harbor east to the sea,
+// so the Gullwing can actually sail out (and reef serpents can sail in).
+export function inHarborCanal(x, y) {
+  return x > 3980 && Math.abs(y - 2520) < 92;
+}
+
 export function isWater(x, y) {
-  return inRiver(x, y) || inLake(x, y) || inSea(x, y) ||
+  return inRiver(x, y) || inLake(x, y) || inSea(x, y) || inHarborCanal(x, y) ||
     dist(x, y, 3500, 3150) < 120;
 }
 

@@ -50,14 +50,14 @@ function person(ctx, x, y, opts) {
 export function drawVillagers(ctx, state) {
   for (const npc of state.villagers) {
     if (!visible(state, npc.x, npc.y, 160)) continue;
-    person(ctx, npc.x, npc.y, { color: npc.color, hat: npc.hat, facing: npc.facing, walk: state.time * 3 + npc.phase });
-    ctx.font = '700 21px Georgia, serif';
+    person(ctx, npc.x, npc.y, { color: npc.color, hat: npc.hat, facing: npc.facing, walk: state.time * 3 + npc.phase, scale: 1.2 });
+    ctx.font = '700 22px Georgia, serif';
     ctx.textAlign = 'center';
     const w = ctx.measureText(npc.name).width + 18;
     ctx.fillStyle = 'rgba(16,26,36,0.7)';
-    ctx.beginPath(); ctx.roundRect(npc.x - w / 2, npc.y - 132, w, 30, 8); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(npc.x - w / 2, npc.y - 152, w, 31, 8); ctx.fill();
     ctx.fillStyle = '#fff3cf';
-    ctx.fillText(npc.name, npc.x, npc.y - 110);
+    ctx.fillText(npc.name, npc.x, npc.y - 129);
     if (npc.id === 'elder' && state.questIndex === 0) {
       ctx.fillStyle = '#ffd76b';
       ctx.font = '900 44px Georgia, serif';
@@ -81,6 +81,7 @@ export function drawHorse(ctx, state) {
 function drawHorseBody(ctx, x, y, facing, walk) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(1.28, 1.28);
   ctx.rotate(Math.cos(facing) < 0 ? Math.PI : 0);
   shadow(ctx, 0, 16, 52);
   const gallop = Math.sin(walk) * 12;
@@ -128,6 +129,7 @@ export function drawBoat(ctx, state) {
 function drawBoatBody(ctx, x, y, facing) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(1.22, 1.22);
   ctx.rotate(Math.cos(facing) < 0 ? Math.PI : 0);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.beginPath(); ctx.ellipse(0, 26, 84, 15, 0, 0, Math.PI * 2); ctx.fill();
@@ -140,10 +142,11 @@ function drawBoatBody(ctx, x, y, facing) {
   ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, -128); ctx.stroke();
   ctx.fillStyle = '#f6efdc';
   ctx.beginPath();
-  ctx.moveTo(4, -124); ctx.quadraticCurveTo(64, -70, 6, -18); ctx.closePath(); ctx.fill();
+  ctx.moveTo(4, -128); ctx.quadraticCurveTo(88, -72, 8, -16); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,110,70,0.5)'; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#d94f4f';
   ctx.beginPath();
-  ctx.moveTo(-4, -112); ctx.quadraticCurveTo(-44, -66, -5, -20); ctx.closePath(); ctx.fill();
+  ctx.moveTo(-4, -116); ctx.quadraticCurveTo(-62, -68, -6, -18); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffd76b';
   ctx.beginPath(); ctx.moveTo(0, -128); ctx.lineTo(34, -118); ctx.lineTo(0, -108); ctx.closePath(); ctx.fill();
   ctx.restore();
@@ -154,21 +157,21 @@ export function drawHero(ctx, state) {
   const blink = hero.hurtT > 0.25 && Math.floor(state.time * 16) % 2 === 0;
   if (hero.mode === 'horse') {
     drawHorseBody(ctx, hero.x, hero.y, hero.facing, hero.walkCycle);
-    person(ctx, hero.x, hero.y - 34, {
-      color: '#2e7d5b', hat: '#c94f38', facing: hero.aim, walk: 0, scale: 0.92, hurt: blink,
+    person(ctx, hero.x, hero.y - 44, {
+      color: '#2e7d5b', hat: '#c94f38', facing: hero.aim, walk: 0, scale: 1.12, hurt: blink,
     });
   } else if (hero.mode === 'boat') {
     drawBoatBody(ctx, hero.x, hero.y + Math.sin(state.time * 1.6) * 4, hero.facing);
-    person(ctx, hero.x - 18, hero.y - 6, {
-      color: '#2e7d5b', hat: '#c94f38', facing: hero.aim, walk: 0, scale: 0.92, hurt: blink,
+    person(ctx, hero.x - 22, hero.y - 8, {
+      color: '#2e7d5b', hat: '#c94f38', facing: hero.aim, walk: 0, scale: 1.12, hurt: blink,
     });
   } else {
     // Golden ring so the hero reads instantly at any zoom.
     ctx.strokeStyle = 'rgba(255,215,107,0.95)';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(hero.x, hero.y + 6, 30, 12, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(hero.x, hero.y + 7, 38, 15, 0, 0, Math.PI * 2); ctx.stroke();
     person(ctx, hero.x, hero.y, {
-      color: '#2e7d5b', hat: '#c94f38', facing: hero.aim, walk: hero.walkCycle, hurt: blink,
+      color: '#2e7d5b', hat: '#c94f38', facing: hero.aim, walk: hero.walkCycle, scale: 1.26, hurt: blink,
     });
   }
   // Sword swing arc.
@@ -299,17 +302,116 @@ function drawGolem(ctx, e, time) {
   ctx.restore();
 }
 
+function drawWraith(ctx, e, time) {
+  const hover = Math.sin(time * 3.4 + e.phase) * 9;
+  ctx.save(); ctx.translate(e.x, e.y + hover);
+  shadow(ctx, 0, 16 - hover, 34);
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = e.hurtT > 0 ? '#fff' : '#5a4390';
+  ctx.beginPath();
+  ctx.moveTo(-30, 6);
+  ctx.quadraticCurveTo(-38, -64, 0, -92);
+  ctx.quadraticCurveTo(38, -64, 30, 6);
+  for (let i = 0; i < 4; i++) ctx.lineTo(18 - i * 12, -8 - Math.sin(time * 6 + i) * 7);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = e.hurtT > 0 ? '#fff' : '#8a6fd8';
+  ctx.beginPath(); ctx.arc(0, -66, 21, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1c1430';
+  ctx.beginPath(); ctx.ellipse(0, -62, 13, 16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#c9f2ff';
+  ctx.beginPath(); ctx.arc(-6, -68, 3.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -68, 3.6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = e.hurtT > 0 ? '#fff' : '#8a6fd8';
+  ctx.lineWidth = 9; ctx.lineCap = 'round';
+  const reach = e.windup > 0 ? 34 : 16;
+  ctx.beginPath();
+  ctx.moveTo(-24, -44); ctx.lineTo(-24 - reach, -22);
+  ctx.moveTo(24, -44); ctx.lineTo(24 + reach, -22);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBrute(ctx, e, time) {
+  ctx.save(); ctx.translate(e.x, e.y);
+  ctx.scale(Math.cos(e.facing) < 0 ? -1 : 1, 1);
+  shadow(ctx, 0, 18, 58);
+  const stomp = Math.sin(time * 7 + e.phase) * 6;
+  ctx.fillStyle = e.hurtT > 0 ? '#fff' : '#3c5c2e';
+  ctx.fillRect(-38, -34 + stomp, 26, 52);
+  ctx.fillRect(14, -34 - stomp, 26, 52);
+  ctx.beginPath(); ctx.roundRect(-52, -118, 104, 92, 24); ctx.fill();
+  ctx.fillStyle = e.hurtT > 0 ? '#fff' : '#4e7d3a';
+  ctx.beginPath(); ctx.roundRect(-40, -106, 80, 64, 18); ctx.fill();
+  // Thorn spikes and moss.
+  ctx.fillStyle = '#d9c98a';
+  for (const [ox, oy] of [[-36, -112], [-8, -128], [22, -114], [-48, -78], [40, -80]]) {
+    ctx.beginPath(); ctx.moveTo(ox - 9, oy + 14); ctx.lineTo(ox, oy - 18); ctx.lineTo(ox + 9, oy + 14); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = e.hurtT > 0 ? '#fff' : '#3c5c2e';
+  ctx.beginPath(); ctx.arc(6, -126, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffb347';
+  ctx.beginPath(); ctx.arc(-2, -130, 4.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(15, -130, 4.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.moveTo(-6 + i * 9, -112); ctx.lineTo(-2 + i * 9, -100); ctx.lineTo(2 + i * 9, -112); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = e.hurtT > 0 ? '#fff' : '#3c5c2e';
+  ctx.lineWidth = 17; ctx.lineCap = 'round';
+  const raise = e.windup > 0 ? -52 : 18;
+  ctx.beginPath();
+  ctx.moveTo(-48, -92); ctx.lineTo(-74, -92 + raise);
+  ctx.moveTo(48, -92); ctx.lineTo(74, -92 + raise);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSerpent(ctx, e, time) {
+  ctx.save(); ctx.translate(e.x, e.y);
+  ctx.scale((Math.cos(e.facing) < 0 ? -1 : 1) * 1.35, 1.35);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(-16, 14, 74, 15, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = e.hurtT > 0 ? '#fff' : '#2e8c8c';
+  ctx.lineWidth = 24; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-78, 8);
+  for (let i = 1; i <= 4; i++) {
+    ctx.quadraticCurveTo(-78 + i * 30 - 15, 8 + Math.sin(time * 5 + e.phase + i * 1.6) * 20, -78 + i * 30, 2);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#57c4b8';
+  ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(-70, 0); ctx.quadraticCurveTo(0, -18 + Math.sin(time * 5 + e.phase) * 10, 42, -8); ctx.stroke();
+  // Head rearing out of the water.
+  ctx.fillStyle = e.hurtT > 0 ? '#fff' : '#2e8c8c';
+  ctx.beginPath(); ctx.ellipse(56, -30, 27, 18, -0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e85d4a';
+  ctx.beginPath();
+  ctx.moveTo(42, -46); ctx.lineTo(56, -74); ctx.lineTo(66, -44); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd76b';
+  ctx.beginPath(); ctx.arc(62, -36, 4.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.moveTo(66 + i * 7, -20); ctx.lineTo(69 + i * 7, -9); ctx.lineTo(72 + i * 7, -20); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawEnemies(ctx, state) {
   for (const e of state.enemies) {
     if (e.dead || !visible(state, e.x, e.y, 340)) continue;
     if (e.type === 'wolf') drawWolf(ctx, e, state.time);
     else if (e.type === 'slime') drawSlime(ctx, e, state.time);
+    else if (e.type === 'wraith') drawWraith(ctx, e, state.time);
+    else if (e.type === 'brute') drawBrute(ctx, e, state.time);
+    else if (e.type === 'serpent') drawSerpent(ctx, e, state.time);
     else if (e.type === 'golem') drawGolem(ctx, e, state.time);
     else {
       person(ctx, e.x, e.y, {
         color: e.type === 'skeleton' ? '#e4ddc8' : e.color,
         hat: e.type === 'skeleton' ? '#b8b09a' : '#3a2c24',
-        facing: e.facing, walk: state.time * 8 + e.phase, scale: 1.06, hurt: e.hurtT > 0,
+        facing: e.facing, walk: state.time * 8 + e.phase, scale: 1.2, hurt: e.hurtT > 0,
       });
       // Bandit dagger / skeleton rusty blade, raised on windup.
       const raise = e.windup > 0 ? -1.9 : 0.5;
@@ -401,6 +503,57 @@ export function drawPickups(ctx, state) {
     for (const ox of [-24, 0, 24]) {
       ctx.beginPath(); ctx.arc(herb.x + ox, herb.y - 32, 7, 0, Math.PI * 2); ctx.fill();
     }
+  }
+  // Waystones: cyan monoliths, lit once attuned, with a beam of light.
+  for (const stone of state.pickups.waystones) {
+    if (!visible(state, stone.x, stone.y, 260)) continue;
+    shadow(ctx, stone.x, stone.y + 18, 46);
+    ctx.strokeStyle = stone.attuned ? 'rgba(122,232,224,0.9)' : 'rgba(150,170,190,0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(stone.x, stone.y + 14, 58 + Math.sin(t * 2.4) * 5, 19, 0, 0, Math.PI * 2); ctx.stroke();
+    if (stone.attuned) {
+      const grad = ctx.createLinearGradient(stone.x, stone.y - 330, stone.x, stone.y);
+      grad.addColorStop(0, 'rgba(122,232,224,0)');
+      grad.addColorStop(1, 'rgba(122,232,224,0.4)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(stone.x - 13, stone.y - 330, 26, 330);
+    }
+    ctx.fillStyle = stone.attuned ? '#2e6d7d' : '#5d6d7d';
+    ctx.beginPath();
+    ctx.moveTo(stone.x - 30, stone.y + 16);
+    ctx.lineTo(stone.x - 20, stone.y - 118);
+    ctx.lineTo(stone.x + 4, stone.y - 142);
+    ctx.lineTo(stone.x + 28, stone.y - 104);
+    ctx.lineTo(stone.x + 30, stone.y + 16);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = stone.attuned ? '#7ae8e0' : '#9fb4c4';
+    ctx.font = '900 40px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('◆', stone.x, stone.y - 58 + Math.sin(t * 2.4) * 3);
+    ctx.font = '700 20px Georgia, serif';
+    const w = ctx.measureText(`${stone.name} Waystone`).width + 18;
+    ctx.fillStyle = 'rgba(16,26,36,0.72)';
+    ctx.beginPath(); ctx.roundRect(stone.x - w / 2, stone.y - 188, w, 30, 8); ctx.fill();
+    ctx.fillStyle = '#c9f2ff';
+    ctx.fillText(`${stone.name} Waystone`, stone.x, stone.y - 166);
+  }
+  // Star petals: pink glowing collectibles off the beaten road.
+  for (const petal of state.pickups.petals) {
+    if (petal.taken || !visible(state, petal.x, petal.y, 130)) continue;
+    const bobY = Math.sin(t * 3.1 + petal.id) * 7;
+    const grad = ctx.createRadialGradient(petal.x, petal.y - 30 + bobY, 3, petal.x, petal.y - 30 + bobY, 52);
+    grad.addColorStop(0, 'rgba(255,170,220,0.8)');
+    grad.addColorStop(1, 'rgba(255,170,220,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(petal.x, petal.y - 30 + bobY, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff9fd0';
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2 + t * 0.8;
+      ctx.beginPath();
+      ctx.ellipse(petal.x + Math.cos(a) * 13, petal.y - 30 + bobY + Math.sin(a) * 13, 11, 6, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff3cf';
+    ctx.beginPath(); ctx.arc(petal.x, petal.y - 30 + bobY, 6, 0, Math.PI * 2); ctx.fill();
   }
 }
 

@@ -78,6 +78,25 @@ export const SIDE_QUESTS = [
   { id: 'herbs', title: 'Herbs for the Inn', text: 'Gather 5 moonherbs in Whisperwood.', goal: 5, reward: 60 },
   { id: 'wolves', title: 'Wolves at the Mill', text: 'Drive off 4 wolves near Millbrook Windmill.', goal: 4, reward: 80 },
   { id: 'stones', title: 'The Twelve Songs', text: 'Find lore stones across Aurelia.', goal: 12, reward: 200 },
+  { id: 'petals', title: 'Star Petals', text: 'Gather 18 glowing star petals off the roads.', goal: 18, reward: 240 },
+  { id: 'waystones', title: 'The Waystone Ring', text: 'Attune all 6 waystones for fast travel.', goal: 6, reward: 180 },
+];
+
+// Six waystones: attune to heal, then fast-travel around the ring with E.
+export const WAYSTONES = [
+  { id: 'ws-emberford', name: 'Emberford', x: 1620, y: 2050 },
+  { id: 'ws-whisperwood', name: 'Whisperwood', x: 1250, y: 1050 },
+  { id: 'ws-castle', name: 'Castle Aurelia', x: 2150, y: 1450 },
+  { id: 'ws-harbor', name: 'Tidewater', x: 3850, y: 2050 },
+  { id: 'ws-oasis', name: 'Palm Oasis', x: 3200, y: 2900 },
+  { id: 'ws-cinder', name: 'Mount Cinder', x: 4050, y: 950 },
+];
+
+// Star petals reward leaving the road: 18 glowing collectibles in the wilds.
+export const STAR_PETALS = [
+  [420, 1620], [1520, 420], [2050, 820], [3050, 1320], [3650, 620], [4720, 1050],
+  [4920, 2380], [4380, 2820], [3820, 3380], [2680, 3020], [1980, 3520], [880, 3020],
+  [300, 2520], [1720, 1880], [2520, 2620], [3380, 1980], [4180, 1620], [1180, 1520],
 ];
 
 export const ENEMY_TYPES = {
@@ -85,6 +104,9 @@ export const ENEMY_TYPES = {
   bandit: { name: 'Road Bandit', hp: 62, dmg: 13, speed: 128, xp: 34, gold: 22, range: 58, color: '#8c4a3a', scale: 1.05 },
   slime:  { name: 'Mire Slime', hp: 26, dmg: 6, speed: 82, xp: 12, gold: 4, range: 40, color: '#5fae7a', scale: 1 },
   skeleton:{ name: 'Ruins Skeleton', hp: 74, dmg: 16, speed: 112, xp: 46, gold: 30, range: 60, color: '#e4ddc8', scale: 1.05 },
+  wraith: { name: 'Ash Wraith', hp: 52, dmg: 15, speed: 138, xp: 58, gold: 36, range: 56, color: '#8a6fd8', scale: 1.1 },
+  brute:  { name: 'Thorn Brute', hp: 150, dmg: 20, speed: 96, xp: 72, gold: 48, range: 72, color: '#4e7d3a', scale: 1.45 },
+  serpent:{ name: 'Reef Serpent', hp: 88, dmg: 17, speed: 172, xp: 64, gold: 42, range: 64, color: '#2e8c8c', scale: 1.25 },
   golem:  { name: 'ASH GOLEM', hp: 620, dmg: 30, speed: 74, xp: 400, gold: 300, range: 96, color: '#4a3a34', scale: 2.6 },
 };
 
@@ -94,6 +116,9 @@ export const ENEMY_SPAWNS = [
   ['slime', 1900, 3050], ['bandit', 3250, 2280], ['bandit', 3380, 2420], ['bandit', 3180, 2480],
   ['bandit', 3450, 2300], ['skeleton', 1580, 3180], ['skeleton', 1750, 3320], ['skeleton', 2700, 640],
   ['skeleton', 2850, 480], ['bandit', 4200, 1500], ['wolf', 3750, 2900], ['slime', 3600, 3050],
+  ['wraith', 3980, 780], ['wraith', 4620, 980], ['wraith', 1820, 2980],
+  ['brute', 1080, 1180], ['brute', 3520, 2680],
+  ['serpent', 2850, 2050], ['serpent', 4920, 2050], ['serpent', 4920, 3050],
   ['golem', 4450, 700],
 ];
 
@@ -118,7 +143,7 @@ export const CONTROLS = [
   'WASD / Arrows — move        Mouse — aim',
   'Click / J — sword            Right-click / K — bow',
   'Shift — sprint               Space — dash',
-  'E — talk / ride / sail / loot    Q — drink potion',
+  'E — talk / ride / sail / waystone    Q — potion',
   'M — world map                Tab — quest journal',
   'P — pause                    Touch: stick + buttons',
 ];

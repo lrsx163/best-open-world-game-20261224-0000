@@ -1,8 +1,9 @@
 // Living things of Aurelia: the hero, horse, sailboat, villagers and monsters.
 // Enemy AI patrols, chases, telegraphs and strikes; the Ash Golem has boss phases.
 
-import { NPCS, ENEMY_TYPES, ENEMY_SPAWNS, SHARDS, CHESTS, LORE_STONES, HERBS } from './world-data.js';
+import { NPCS, ENEMY_TYPES, ENEMY_SPAWNS, SHARDS, CHESTS, LORE_STONES, HERBS, WAYSTONES, STAR_PETALS } from './world-data.js';
 import { dist, moveWithCollision } from './world-gen.js';
+import { feedChain } from './expedition.js';
 
 export function createHero() {
   return {
@@ -12,14 +13,14 @@ export function createHero() {
     sword: 1, facing: -Math.PI / 2, aim: -Math.PI / 2,
     swingT: 0, bowT: 0, dashT: 0, dashCd: 0, hurtT: 0, walkCycle: 0,
     mode: 'foot', // foot | horse | boat
-    shards: 0, kills: 0, herbs: 0, stones: 0, chestsOpened: 0,
+    shards: 0, kills: 0, herbs: 0, stones: 0, chestsOpened: 0, petals: 0,
   };
 }
 
 export function createMounts() {
   return {
     horse: { x: 1590, y: 2450, name: 'Comet', facing: 0.6, walkCycle: 0 },
-    boat: { x: 4120, y: 2520, name: 'Gullwing', facing: 0.4, bob: 0 },
+    boat: { x: 4280, y: 2520, name: 'Gullwing', facing: 0.1, bob: 0 }, // moored in the harbor canal
   };
 }
 
@@ -45,6 +46,8 @@ export function createPickups() {
     chests: CHESTS.map(([x, y], i) => ({ id: i, x, y, opened: false, gold: 45 + i * 15 })),
     stones: LORE_STONES.map(([x, y], i) => ({ id: i, x, y, found: false })),
     herbs: HERBS.map(([x, y], i) => ({ id: i, x, y, taken: false })),
+    waystones: WAYSTONES.map((w) => ({ ...w, attuned: false })),
+    petals: STAR_PETALS.map(([x, y], i) => ({ id: i, x, y, taken: false })),
   };
 }
 
@@ -92,9 +95,22 @@ export function updateEnemies(state, dt, events) {
     if (d < aggroRange && state.mode === 'play') {
       e.state = 'chase';
       e.facing = Math.atan2(hero.y - e.y, hero.x - e.x);
+      // Ash wraiths blink behind the hero; storms make them blink twice as often.
+      if (e.type === 'wraith' && d > 150 && d < 420) {
+        e.blinkT = (e.blinkT || 0) - dt;
+        if (e.blinkT <= 0) {
+          e.blinkT = state.weather === 'storm' ? 1.6 : 3.2;
+          events.push({ kind: 'burst', x: e.x, y: e.y - 40, color: '#8a6fd8', n: 16 });
+          e.x = hero.x - Math.cos(hero.facing) * 110;
+          e.y = hero.y - Math.sin(hero.facing) * 110;
+          events.push({ kind: 'burst', x: e.x, y: e.y - 40, color: '#c9b3ff', n: 16 });
+          continue;
+        }
+      }
       if (d > e.range) {
-        const speed = e.speed * (e.boss && e.hp < e.maxHp * 0.35 ? 1.45 : 1);
-        moveWithCollision(state, e, Math.cos(e.facing) * speed * dt, Math.sin(e.facing) * speed * dt, 18 * e.scale, false);
+        let speed = e.speed * (e.boss && e.hp < e.maxHp * 0.35 ? 1.45 : 1);
+        if (e.type === 'brute' && d < 340) speed *= 1.85; // thorn brute charge
+        moveWithCollision(state, e, Math.cos(e.facing) * speed * dt, Math.sin(e.facing) * speed * dt, 18 * e.scale, e.type === 'serpent');
       } else if (e.attackT <= 0) {
         e.windup = e.boss ? 0.55 : 0.38;
         e.attackT = e.boss ? 1.5 : 1.15;
@@ -107,7 +123,7 @@ export function updateEnemies(state, dt, events) {
       const pd = dist(e.x, e.y, px, py);
       if (pd > 8) {
         e.facing = Math.atan2(py - e.y, px - e.x);
-        moveWithCollision(state, e, Math.cos(e.facing) * e.speed * 0.32 * dt, Math.sin(e.facing) * e.speed * 0.32 * dt, 18 * e.scale, false);
+        moveWithCollision(state, e, Math.cos(e.facing) * e.speed * 0.32 * dt, Math.sin(e.facing) * e.speed * 0.32 * dt, 18 * e.scale, e.type === 'serpent');
       }
     }
     // Gentle separation so packs do not stack into one sprite.
@@ -139,6 +155,7 @@ export function damageEnemy(state, enemy, dmg, angle, events) {
     events.push({ kind: 'float', x: enemy.x, y: enemy.y - 70, text: `+${enemy.gold} gold`, color: '#f2d16b' });
     events.push({ kind: 'burst', x: enemy.x, y: enemy.y, color: enemy.color, n: enemy.boss ? 60 : 18 });
     gainXp(state, enemy.xp, events);
+    if (state.chain) feedChain(state, events, enemy.x, enemy.y);
     if (enemy.boss) events.push({ kind: 'bossDown' });
     if (enemy.type === 'wolf') events.push({ kind: 'wolfDown' });
     if (enemy.type === 'bandit') events.push({ kind: 'banditDown' });

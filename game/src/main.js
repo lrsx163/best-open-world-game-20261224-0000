@@ -11,7 +11,10 @@ import {
   createQuestState, currentObjective, questHint, onQuestEvent, talkToElder,
   collectShard, lightLighthouse, nearestInteraction, completeSide,
 } from './quests.js';
-import { drawTerrain, drawScatter, drawTrees, drawLandmarks, drawRoute } from './render-world.js';
+import { drawTerrain, drawScatter, drawTrees, drawLandmarks, drawRoute, drawAmbientLife } from './render-world.js';
+import {
+  createExpeditionState, updateExpedition, useWaystone, registerDiscovery, feedChain,
+} from './expedition.js';
 import {
   drawVillagers, drawHorse, drawBoat, drawHero, drawEnemies, drawPickups,
   drawProjectilesAndParticles,
@@ -34,7 +37,8 @@ function freshState() {
   return {
     mode: 'title', // title | play | pause | map | journal | dialogue | won | lost
     time: 0, elapsed: 0,
-    dayTime: 0.38, weather: 'clear', weatherT: 55,
+    dayTime: 0.38,
+    ...createExpeditionState(),
     world: generateWorld(),
     hero: createHero(),
     mounts: createMounts(),
@@ -174,6 +178,14 @@ function interact() {
         if (!isWater(nx, ny)) { hero.x = nx; hero.y = ny; break; }
       }
     }
+  } else if (found.action === 'waystone') {
+    const result = useWaystone(state, found.stone, events);
+    if (result === 'attuned') {
+      const side = state.sideQuests.find((q) => q.id === 'waystones');
+      side.progress = state.pickups.waystones.filter((w) => w.attuned).length;
+      if (side.progress >= side.goal && !side.done) completeSide(state, side, events);
+      sfx.quest();
+    }
   } else if (found.action === 'lighthouse') {
     lightLighthouse(state, events);
   } else if (found.action === 'chest') {
@@ -184,6 +196,7 @@ function interact() {
     sfx.coin();
     burst(found.chest.x, found.chest.y - 30, '#ffd76b', 24);
     events.push({ kind: 'banner', text: `✦ TREASURE +${found.chest.gold} GOLD`, sub: 'And a healing potion for the road' });
+    feedChain(state, events, found.chest.x, found.chest.y);
   } else if (found.action === 'stone') {
     found.stone.found = true;
     hero.stones++;
@@ -191,6 +204,7 @@ function interact() {
     side.progress = hero.stones;
     events.push({ kind: 'banner', text: `♪ LORE STONE ${hero.stones}/12`, sub: 'An old song of Aurelia hums in the stone' });
     gainXp(state, 25, events);
+    feedChain(state, events, found.stone.x, found.stone.y);
     if (hero.stones >= 12 && !side.done) completeSide(state, side, events);
   }
   handleEvents(events);
@@ -201,6 +215,7 @@ function updateHero(dt) {
   const move = input.moveVector();
   const sprinting = (input.keys.has('shift')) && hero.stamina > 2 && move.moving;
   let speed = hero.mode === 'horse' ? 430 : hero.mode === 'boat' ? 360 : 252;
+  if (state.weather === 'wind' && hero.mode !== 'foot') speed *= 1.25; // tailwind front
   if (sprinting) {
     speed *= hero.mode === 'horse' ? 1.5 : 1.55;
     hero.stamina = Math.max(0, hero.stamina - 26 * dt);
@@ -273,6 +288,20 @@ function updateHero(dt) {
       if (hero.herbs >= 5 && !side.done) completeSide(state, side, events);
     }
   }
+  for (const petal of state.pickups.petals) {
+    if (!petal.taken && dist(hero.x, hero.y, petal.x, petal.y) < 58) {
+      petal.taken = true;
+      hero.petals++;
+      const side = state.sideQuests.find((q) => q.id === 'petals');
+      side.progress = hero.petals;
+      floater(petal.x, petal.y - 58, `🌸 Star Petal ${hero.petals}/18`, '#ffb7dd');
+      burst(petal.x, petal.y - 30, '#ff9fd0', 14);
+      sfx.pickup();
+      feedChain(state, events, petal.x, petal.y);
+      gainXp(state, 15, events);
+      if (hero.petals >= 18 && !side.done) completeSide(state, side, events);
+    }
+  }
   handleEvents(events);
 
   const region = regionAt(hero.x, hero.y);
@@ -303,7 +332,7 @@ function updateProjectiles(dt) {
 
 function updateCamera(dt) {
   const cam = state.camera;
-  const targetZoom = shotMode === 'cover' ? 0.62 : shotMode === 'combat' ? 0.8 : state.hero.mode === 'boat' ? 0.86 : 1;
+  const targetZoom = shotMode === 'cover' ? 0.58 : shotMode === 'combat' ? 0.82 : shotMode === 'harbor' ? 0.8 : state.hero.mode === 'boat' ? 0.86 : 1;
   cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 3);
   cam.viewW = VIEW_W / cam.zoom;
   cam.viewH = VIEW_H / cam.zoom;
@@ -341,16 +370,12 @@ function update(dt) {
   } else if (state.mode === 'play') {
     state.elapsed += dt;
     state.dayTime = (state.dayTime + dt / 300) % 1; // a full day every 5 minutes
-    state.weatherT -= dt;
-    if (state.weatherT <= 0) {
-      state.weather = state.weather === 'clear' && Math.random() < 0.4 ? 'rain' : 'clear';
-      state.weatherT = 45 + Math.random() * 50;
-    }
     if (!shotMode) updateHero(dt);
     const events = [];
     if (!shotMode) {
       updateEnemies(state, dt, events);
       updateVillagers(state, dt, state.time);
+      updateExpedition(state, dt, events);
     }
     handleEvents(events);
     updateProjectiles(dt);
@@ -411,6 +436,7 @@ function render() {
   drawEnemies(ctx, state);
   drawHero(ctx, state);
   drawTrees(ctx, state);
+  drawAmbientLife(ctx, state);
   drawRoute(ctx, state);
   drawProjectilesAndParticles(ctx, state);
   ctx.restore();
@@ -434,24 +460,37 @@ function stageShot(name) {
   state.mode = 'play';
   const hero = state.hero;
   if (name === 'cover') {
-    hero.x = 1380; hero.y = 2520; hero.level = 4; hero.shards = 1; hero.gold = 128;
-    hero.mode = 'horse'; hero.facing = -0.5; hero.aim = -0.5;
+    // On Kingsbridge at golden hour: river, road, lake, town and route in one frame.
+    hero.x = 2280; hero.y = 2330; hero.level = 5; hero.shards = 2; hero.gold = 236;
+    hero.mode = 'horse'; hero.facing = -0.35; hero.aim = -0.35; hero.walkCycle = 2.2;
     state.region = 'Sunmeadow';
-    hero.hp = 132; hero.maxHp = 152; hero.stones = 3; hero.sword = 2;
-    state.questIndex = 1;
-    state.pickups.shards[0].taken = true;
-    state.dayTime = 0.4;
-    state.banner = { text: 'EMBERFORD TOWN', sub: 'Open world: 12 landmarks · horse · sailboat · quests' };
-    state.bannerT = 99;
-  } else if (name === 'map') {
-    hero.x = 2150; hero.y = 2350; hero.level = 5; hero.shards = 2; hero.gold = 210;
+    hero.hp = 148; hero.maxHp = 168; hero.stones = 5; hero.sword = 3; hero.petals = 7;
     state.questIndex = 3;
     state.pickups.shards[0].taken = true;
     state.pickups.shards[1].taken = true;
+    state.dayTime = 0.66;
+    state.weather = 'wind';
+    state.discovered = { town: true, windmill: true, bridge: true, lake: true, castle: true };
+    state.pickups.waystones[0].attuned = true;
+    state.pickups.waystones[2].attuned = true;
+    state.chain = { n: 5, t: 31, best: 5 };
+    state.banner = { text: 'AURELIA WILDS', sub: '12 landmarks · 6 waystones · horse · sailboat · Ash Golem' };
+    state.bannerT = 99;
+  } else if (name === 'map') {
+    hero.x = 2150; hero.y = 2350; hero.level = 5; hero.shards = 2; hero.gold = 210;
+    hero.stones = 5; hero.petals = 7;
+    state.questIndex = 3;
+    state.pickups.shards[0].taken = true;
+    state.pickups.shards[1].taken = true;
+    state.discovered = { town: true, windmill: true, bridge: true, lake: true, castle: true, harbor: true };
+    state.pickups.waystones[0].attuned = true;
+    state.pickups.waystones[2].attuned = true;
+    state.pickups.waystones[3].attuned = true;
+    state.chain = { n: 4, t: 28, best: 6 };
     state.mode = 'map';
   } else if (name === 'combat') {
     hero.x = 4280; hero.y = 840; hero.level = 7; hero.shards = 3; hero.gold = 340;
-    hero.hp = 168; hero.maxHp = 200; hero.sword = 4; hero.stones = 8;
+    hero.hp = 168; hero.maxHp = 200; hero.sword = 4; hero.stones = 8; hero.petals = 11;
     state.region = 'Ashen Caldera';
     hero.aim = Math.atan2(1100 - 840, 4420 - 4280);
     hero.facing = hero.aim;
@@ -463,25 +502,46 @@ function stageShot(name) {
     boss.hp = 388;
     boss.windup = 0.4;
     state.dayTime = 0.72;
+    state.weather = 'storm';
+    state.chain = { n: 7, t: 36, best: 7 };
+    state.discovered = { town: true, bridge: true, harbor: true, lighthouse: true, volcano: true };
+    state.pickups.waystones[5].attuned = true;
+    // Ash wraiths blink in around the boss during the storm.
+    const wraiths = state.enemies.filter((e) => e.type === 'wraith');
+    wraiths[0].x = 4140; wraiths[0].y = 1010; wraiths[0].hp = 31;
+    wraiths[1].x = 4580; wraiths[1].y = 900; wraiths[1].hp = 44;
     state.banner = { text: 'MOUNT CINDER', sub: 'Final quest: defeat the Ash Golem ▲' };
     state.bannerT = 0;
     burst(4450, 620, '#ff8a3a', 30);
     floater(4450, 470, '-42', '#ffd76b');
   } else if (name === 'harbor') {
-    hero.x = 4180; hero.y = 2420; hero.level = 6; hero.shards = 3; hero.gold = 265;
+    // Actually sailing: Gullwing in the harbor canal, serpent ahead, sea beyond.
+    hero.x = 4480; hero.y = 2520; hero.level = 6; hero.shards = 3; hero.gold = 265;
     state.region = 'Tidewater Coast';
-    hero.mode = 'horse';
-    hero.facing = 0.15; hero.aim = 0.15;
-    hero.hp = 150; hero.maxHp = 184; hero.stones = 6;
+    hero.mode = 'boat';
+    hero.facing = 0.05; hero.aim = 0.05;
+    hero.hp = 150; hero.maxHp = 184; hero.stones = 6; hero.petals = 9; hero.sword = 3;
     state.questIndex = 3;
     state.dayTime = 0.74;
-    state.banner = { text: 'TIDEWATER HARBOR', sub: 'Ride Comet or sail Gullwing to Starfall Lighthouse' };
+    state.weather = 'wind';
+    state.chain = { n: 3, t: 33, best: 6 };
+    state.discovered = { town: true, bridge: true, harbor: true, lighthouse: true };
+    state.pickups.waystones[3].attuned = true;
+    const serpent = state.enemies.find((e) => e.type === 'serpent' && e.homeX > 4800 && e.homeY < 2400);
+    serpent.x = 4780; serpent.y = 2500; serpent.hp = 57; serpent.facing = 3.0;
+    for (let i = 0; i < 16; i++) {
+      state.particles.push({
+        x: hero.x - 70 - i * 17, y: hero.y + 36 + Math.sin(i) * 9,
+        vx: -30, vy: 6, r: 5 + (i % 3) * 2, color: 'rgba(255,255,255,0.85)', life: 0.9, maxLife: 0.9,
+      });
+    }
+    state.banner = { text: 'SAILING THE GULLWING', sub: 'Tailwind +25% — harbor canal to the open sea' };
     state.bannerT = 99;
   }
   state.objective = currentObjective(state);
   state.currentQuest = state.quests[state.questIndex] || null;
   state.questHint = questHint(state);
-  state.camera.zoom = name === 'cover' ? 0.62 : name === 'combat' ? 0.8 : 1;
+  state.camera.zoom = name === 'cover' ? 0.58 : name === 'combat' ? 0.82 : name === 'harbor' ? 0.8 : 1;
   state.camera.viewW = VIEW_W / state.camera.zoom;
   state.camera.viewH = VIEW_H / state.camera.zoom;
   state.camera.x = hero.x - state.camera.viewW / 2;
@@ -510,6 +570,20 @@ window.__aureliaTest = () => {
     handleEvents(events);
   }
   const afterBandits = state.questIndex;
+  // Expedition systems: attune a waystone, gather a petal, discover a landmark.
+  const stone = state.pickups.waystones[0];
+  hero.x = stone.x; hero.y = stone.y + 40; hero.hp = 40;
+  interact();
+  const waystoneAttuned = stone.attuned && hero.hp === hero.maxHp;
+  const petal = state.pickups.petals[0];
+  hero.x = petal.x; hero.y = petal.y;
+  updateHero(0.016);
+  const events = [];
+  hero.x = 2150; hero.y = 2350;
+  updateExpedition(state, 0.016, events);
+  handleEvents(events);
+  const discoveredBridge = !!state.discovered.bridge;
+  state.weather = 'wind';
   hero.x = 4650; hero.y = 1820;
   interact();
   const afterLighthouse = state.questIndex;
@@ -521,7 +595,11 @@ window.__aureliaTest = () => {
     afterElder, afterShards, afterBandits, afterLighthouse,
     bossDead: boss.dead, mode: state.mode, level: hero.level,
     shards: hero.shards, gold: hero.gold, kills: hero.kills,
-    landmarks: 12, world: `${WORLD.w}x${WORLD.h}`,
+    waystoneAttuned, petals: hero.petals, discoveredBridge,
+    chainBest: state.chain.best, weather: state.weather,
+    enemyTypes: [...new Set(state.enemies.map((e) => e.type))].sort(),
+    landmarks: 12, waystones: state.pickups.waystones.length,
+    world: `${WORLD.w}x${WORLD.h}`,
   };
 };
 

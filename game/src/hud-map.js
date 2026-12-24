@@ -2,8 +2,9 @@
 // full world map, quest journal, dialogue, title, pause and victory screens.
 // Big type throughout so every panel stays readable in a shrunken screenshot.
 
-import { WORLD, LANDMARKS, ROADS, RIVER, CONTROLS } from './world-data.js';
+import { WORLD, LANDMARKS, ROADS, RIVER, CONTROLS, REGIONS } from './world-data.js';
 import { regionAt } from './world-gen.js';
+import { weatherLabel, discoveryPercent, objectiveDistance, objectiveBearing } from './expedition.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -45,10 +46,10 @@ export function drawHud(ctx, state) {
   bar(ctx, 36, 98, 344, 20, hero.stamina / hero.maxStamina, '#5fae7a', '⚡ STAMINA');
   bar(ctx, 36, 124, 344, 14, hero.xp / hero.xpNext, '#b48ce8', '');
 
-  // Top-center: compass + region + clock.
-  panel(ctx, 470, 16, 340, 76);
+  // Top-center: compass + region + clock + weather front + objective range.
+  panel(ctx, 440, 16, 400, 92);
   ctx.textAlign = 'center';
-  ctx.font = '900 27px Georgia, serif';
+  ctx.font = '900 28px Georgia, serif';
   ctx.fillStyle = '#fff3cf';
   ctx.fillText(regionAt(hero.x, hero.y), 640, 50);
   ctx.font = '700 21px Georgia, serif';
@@ -56,7 +57,13 @@ export function drawHud(ctx, state) {
   const hours = Math.floor(state.dayTime * 24);
   const mins = Math.floor((state.dayTime * 24 - hours) * 60);
   const clock = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
-  ctx.fillText(`${state.weather === 'rain' ? '🌧 Rain' : state.dayTime > 0.78 || state.dayTime < 0.24 ? '☾ Night' : '☀ Day'}  ${clock}   N ↑`, 640, 80);
+  ctx.fillText(`${weatherLabel(state)}  ${clock}   N ↑`, 640, 78);
+  const range = objectiveDistance(state);
+  if (range !== null) {
+    ctx.font = '900 21px Georgia, serif';
+    ctx.fillStyle = '#ffd76b';
+    ctx.fillText(`◆ ${state.objective.label} · ${range}m ${objectiveBearing(state)}`, 640, 102);
+  }
 
   // Top-right: quest tracker.
   const quest = state.currentQuest;
@@ -72,19 +79,30 @@ export function drawHud(ctx, state) {
   ctx.fillStyle = '#d9e8f2';
   wrapText(ctx, state.questHint, 866, 110, 380, 24, 2);
 
-  // Bottom-left: satchel.
-  panel(ctx, 18, 668, 430, 114);
+  // Bottom-left: satchel + expedition progress (discovery, chain, collectibles).
+  panel(ctx, 18, 646, 472, 136);
   ctx.font = '900 27px Georgia, serif';
   ctx.fillStyle = '#fff3cf';
-  ctx.fillText(`🪙 ${hero.gold} gold   🧪 ${hero.potions} potions [Q]`, 36, 706);
+  ctx.fillText(`🪙 ${hero.gold} gold   🧪 ${hero.potions} potions [Q]`, 36, 684);
   ctx.font = '700 23px Georgia, serif';
   ctx.fillStyle = '#ffe98a';
-  ctx.fillText(`☀ Sun Shards ${hero.shards}/3    ♪ Lore ${hero.stones}/12    ⚔ Sword +${hero.sword}`, 36, 742);
+  ctx.fillText(`☀ Shards ${hero.shards}/3 · Lore ${hero.stones}/12 · ⚔ Sword +${hero.sword}`, 36, 718);
+  const attuned = state.pickups.waystones.filter((w) => w.attuned).length;
+  ctx.fillStyle = '#ffb7dd';
+  ctx.fillText(`🌸 Petals ${hero.petals}/18  ◆ Waystones ${attuned}/6  ✦ Found ${discoveryPercent(state)}%`, 36, 748);
   ctx.font = '600 19px Georgia, serif';
   ctx.fillStyle = '#cfe3f2';
-  ctx.fillText(hero.mode === 'horse' ? '🐴 Riding Comet — E to dismount' :
-    hero.mode === 'boat' ? '⛵ Sailing Gullwing — E to dock' :
-    'WASD move · Click sword · K bow · M map · Tab journal', 36, 770);
+  ctx.fillText(state.chain.n >= 2
+    ? `✦ CHAIN x${state.chain.n} — ${Math.ceil(state.chain.t)}s left!`
+    : hero.mode === 'horse' ? '🐴 Riding Comet — Shift gallop · E dismount' :
+      hero.mode === 'boat' ? '⛵ Sailing Gullwing — E to dock' :
+        'WASD move · Click sword · K bow · M map · Tab journal', 36, 774);
+  if (state.chain.n >= 2) {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(292, 760, 178, 11);
+    ctx.fillStyle = '#ffd76b';
+    ctx.fillRect(292, 760, 178 * Math.max(0, state.chain.t / 45), 11);
+  }
 
   drawMinimap(ctx, state);
   if (state.interactPrompt) {
@@ -98,27 +116,27 @@ export function drawHud(ctx, state) {
   if (state.banner && state.bannerT > 0) {
     ctx.globalAlpha = Math.min(1, state.bannerT);
     ctx.textAlign = 'center';
-    ctx.font = '900 62px Georgia, serif';
+    ctx.font = '900 54px Georgia, serif';
     ctx.strokeStyle = 'rgba(10,16,24,0.9)';
     ctx.lineWidth = 10;
-    ctx.strokeText(state.banner.text, 640, 238);
+    ctx.strokeText(state.banner.text, 640, 196);
     ctx.fillStyle = '#ffd76b';
-    ctx.fillText(state.banner.text, 640, 238);
-    ctx.font = '700 28px Georgia, serif';
-    ctx.strokeText(state.banner.sub || '', 640, 282);
+    ctx.fillText(state.banner.text, 640, 196);
+    ctx.font = '700 27px Georgia, serif';
+    ctx.strokeText(state.banner.sub || '', 640, 236);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(state.banner.sub || '', 640, 282);
+    ctx.fillText(state.banner.sub || '', 640, 236);
     ctx.globalAlpha = 1;
   }
   // Boss health bar.
   const boss = state.enemies.find((e) => e.boss && !e.dead);
   if (boss && Math.hypot(boss.x - hero.x, boss.y - hero.y) < 720) {
-    panel(ctx, 340, 716, 600, 66, 0.85);
+    panel(ctx, 508, 716, 524, 66, 0.85);
     ctx.textAlign = 'center';
     ctx.font = '900 28px Georgia, serif';
     ctx.fillStyle = '#ffb347';
-    ctx.fillText('▲ THE ASH GOLEM ▲', 640, 748);
-    bar(ctx, 372, 756, 536, 16, boss.hp / boss.maxHp, '#e85d2a', '');
+    ctx.fillText('▲ THE ASH GOLEM ▲', 770, 748);
+    bar(ctx, 536, 756, 468, 16, boss.hp / boss.maxHp, '#e85d2a', '');
   }
 }
 
@@ -145,9 +163,20 @@ function drawMinimap(ctx, state) {
   ctx.fillStyle = 'rgba(14,24,34,0.85)'; ctx.fill();
   ctx.strokeStyle = '#ffd76b'; ctx.lineWidth = 4; ctx.stroke();
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
-  ctx.fillStyle = '#5d8f50';
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   const toMap = (x, y) => [cx + (x - state.hero.x) * scale, cy + (y - state.hero.y) * scale];
+  // Real terrain: the six regions in their own colours, sea, lake and canal.
+  for (const region of REGIONS) {
+    const [rx, ry] = toMap(region.x, region.y);
+    ctx.fillStyle = region.ground;
+    ctx.fillRect(rx, ry, region.w * scale, region.h * scale);
+  }
+  ctx.fillStyle = '#3d7ea6';
+  let [seaX] = toMap(4780, 0);
+  ctx.fillRect(seaX, cy - r, r * 2, r * 2);
+  const [lakeX, lakeY] = toMap(2850, 2050);
+  ctx.beginPath(); ctx.ellipse(lakeX, lakeY, 430 * scale, 300 * scale, 0, 0, Math.PI * 2); ctx.fill();
+  const [canalX, canalY] = toMap(3980, 2428);
+  ctx.fillRect(canalX, canalY, 1220 * scale, 184 * scale);
   ctx.strokeStyle = '#4a90b8'; ctx.lineWidth = 9;
   ctx.beginPath();
   RIVER.forEach(([x, y], i) => { const [mx, my] = toMap(x, y); i ? ctx.lineTo(mx, my) : ctx.moveTo(mx, my); });
@@ -160,9 +189,21 @@ function drawMinimap(ctx, state) {
   }
   for (const lm of LANDMARKS) {
     const [mx, my] = toMap(lm.x, lm.y);
-    ctx.fillStyle = '#fff3cf';
+    ctx.fillStyle = state.discovered[lm.id] ? '#ffd76b' : 'rgba(255,243,207,0.65)';
     ctx.font = '900 19px Georgia, serif'; ctx.textAlign = 'center';
     ctx.fillText(lm.icon, mx, my + 6);
+  }
+  for (const stone of state.pickups.waystones) {
+    const [mx, my] = toMap(stone.x, stone.y);
+    ctx.fillStyle = stone.attuned ? '#7ae8e0' : 'rgba(160,190,210,0.7)';
+    ctx.font = '900 17px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('◆', mx, my + 6);
+  }
+  ctx.fillStyle = '#ff9fd0';
+  for (const petal of state.pickups.petals) {
+    if (petal.taken) continue;
+    const [mx, my] = toMap(petal.x, petal.y);
+    ctx.beginPath(); ctx.arc(mx, my, 3.4, 0, Math.PI * 2); ctx.fill();
   }
   for (const e of state.enemies) {
     if (e.dead) continue;
@@ -201,7 +242,7 @@ export function drawWorldMap(ctx, state) {
   ctx.textAlign = 'center';
   ctx.font = '900 44px Georgia, serif';
   ctx.fillStyle = '#ffd76b';
-  ctx.fillText('🗺  MAP OF AURELIA', 640, 104);
+  ctx.fillText(`🗺  MAP OF AURELIA — ✦ ${discoveryPercent(state)}% discovered`, 640, 104);
   const mx = 150, my = 132, mw = 980, mh = 520;
   const sx = mw / WORLD.w, sy = mh / WORLD.h;
   const px = (x) => mx + x * sx, py = (y) => my + y * sy;
@@ -220,6 +261,7 @@ export function drawWorldMap(ctx, state) {
   ctx.fillStyle = '#3d7ea6';
   ctx.fillRect(px(4780), my, mw - 4780 * sx, mh);
   ctx.fillRect(mx, py(3620), mw, mh - 3620 * sy);
+  ctx.fillRect(px(3980), py(2428), (WORLD.w - 3980) * sx, 184 * sy); // harbor canal
   ctx.beginPath(); ctx.ellipse(px(2850), py(2050), 430 * sx, 300 * sy, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#4a90b8'; ctx.lineWidth = 10; ctx.lineCap = 'round';
   ctx.beginPath();
@@ -257,6 +299,17 @@ export function drawWorldMap(ctx, state) {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(lm.name, x, y - 24);
   }
+  // Waystones (cyan) and star petals (pink) on the world map.
+  for (const stone of state.pickups.waystones) {
+    ctx.fillStyle = stone.attuned ? '#7ae8e0' : 'rgba(170,200,220,0.75)';
+    ctx.font = '900 24px Georgia, serif';
+    ctx.fillText('◆', px(stone.x), py(stone.y) + 8);
+  }
+  ctx.fillStyle = '#ff9fd0';
+  for (const petal of state.pickups.petals) {
+    if (petal.taken) continue;
+    ctx.beginPath(); ctx.arc(px(petal.x), py(petal.y), 4.6, 0, Math.PI * 2); ctx.fill();
+  }
   // Objective and hero.
   if (state.objective) {
     const x = px(state.objective.x), y = py(state.objective.y);
@@ -278,7 +331,7 @@ export function drawWorldMap(ctx, state) {
   ctx.fillText('★', px(state.hero.x), py(state.hero.y) + 8);
   ctx.font = '700 24px Georgia, serif';
   ctx.fillStyle = '#d9e8f2';
-  ctx.fillText('★ You    ◆ Objective    ⌂ Town    ⚓ Harbor    ▲ Mount Cinder        [M] close map', 640, 706);
+  ctx.fillText('★ You   ◆ Objective   ◆ Waystone (fast travel)   🌸 Star petal   ⌂ Town   ⚓ Harbor   [M] close', 640, 706);
 }
 
 export function drawJournal(ctx, state) {
@@ -289,27 +342,27 @@ export function drawJournal(ctx, state) {
   ctx.font = '900 42px Georgia, serif';
   ctx.fillStyle = '#ffd76b';
   ctx.fillText('📜 QUEST JOURNAL', 300, 134);
-  let y = 196;
+  let y = 186;
   for (const [i, quest] of state.quests.entries()) {
     const done = i < state.questIndex;
     const active = i === state.questIndex;
-    ctx.font = '900 29px Georgia, serif';
+    ctx.font = '900 27px Georgia, serif';
     ctx.fillStyle = done ? '#7ac74f' : active ? '#ffffff' : '#8fa5b5';
     ctx.fillText(`${done ? '✔' : active ? '◆' : '○'} ${quest.title}`, 310, y);
-    ctx.font = '600 21px Georgia, serif';
+    ctx.font = '600 20px Georgia, serif';
     ctx.fillStyle = done ? '#9db8a8' : '#d9e8f2';
-    wrapText(ctx, quest.text, 348, y + 30, 620, 25, 2);
-    y += 82;
+    wrapText(ctx, quest.text, 348, y + 27, 620, 24, 1);
+    y += 62;
   }
-  ctx.font = '900 28px Georgia, serif';
+  ctx.font = '900 27px Georgia, serif';
   ctx.fillStyle = '#ffd76b';
-  ctx.fillText('SIDE QUESTS', 310, y + 6);
-  y += 44;
+  ctx.fillText(`SIDE QUESTS — ✦ ${discoveryPercent(state)}% discovered · best chain x${state.chain.best}`, 310, y + 4);
+  y += 40;
   for (const side of state.sideQuests) {
-    ctx.font = '700 24px Georgia, serif';
+    ctx.font = '700 23px Georgia, serif';
     ctx.fillStyle = side.done ? '#7ac74f' : '#ffffff';
     ctx.fillText(`${side.done ? '✔' : '○'} ${side.title}  ${Math.min(side.progress, side.goal)}/${side.goal}   (${side.reward} gold)`, 310, y);
-    y += 38;
+    y += 34;
   }
   ctx.font = '600 21px Georgia, serif';
   ctx.fillStyle = '#cfe3f2';
@@ -407,8 +460,8 @@ export function drawEndScreen(ctx, state, won) {
   ctx.fillStyle = '#fff3cf';
   const rows = [
     `Level ${hero.level}      Gold ${hero.gold}      Kills ${hero.kills}`,
-    `☀ Shards ${hero.shards}/3      ♪ Lore stones ${hero.stones}/12`,
-    `Chests ${hero.chestsOpened}/6      Time ${mins}:${String(secs).padStart(2, '0')}`,
+    `☀ Shards ${hero.shards}/3      ♪ Lore ${hero.stones}/12      🌸 Petals ${hero.petals}/18`,
+    `✦ Discovered ${discoveryPercent(state)}%      Best chain x${state.chain.best}      Time ${mins}:${String(secs).padStart(2, '0')}`,
   ];
   rows.forEach((row, i) => ctx.fillText(row, 640, 452 + i * 48));
   ctx.font = '900 32px Georgia, serif';
@@ -445,18 +498,41 @@ export function drawDayNightAndWeather(ctx, state) {
       if (Math.sin(state.time * 2 + i) > 0) ctx.fillRect(x, y, 3, 3);
     }
   }
-  if (state.weather === 'rain') {
+  if (state.weather === 'wind') {
+    // Tailwind streaks and drifting leaves.
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 34; i++) {
+      const x = ((i * 263 + state.time * 640) % (VIEW_W + 240)) - 120;
+      const y = (i * 149 + Math.sin(state.time * 2 + i) * 22) % VIEW_H;
+      ctx.moveTo(x, y); ctx.lineTo(x + 74, y - 8);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(150,220,120,0.85)';
+    for (let i = 0; i < 22; i++) {
+      const x = ((i * 311 + state.time * 520) % (VIEW_W + 80)) - 40;
+      const y = (i * 181 + Math.sin(state.time * 3.4 + i) * 30) % VIEW_H;
+      ctx.beginPath(); ctx.ellipse(x, y, 7, 3.6, state.time * 2 + i, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  if (state.weather === 'rain' || state.weather === 'storm') {
+    const storm = state.weather === 'storm';
     ctx.strokeStyle = 'rgba(170,210,240,0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < (storm ? 210 : 130); i++) {
       const x = ((i * 211 + state.time * 420) % (VIEW_W + 80)) - 40;
       const y = (i * 137 + state.time * 760) % VIEW_H;
       ctx.moveTo(x, y);
       ctx.lineTo(x - 7, y + 24);
     }
     ctx.stroke();
-    ctx.fillStyle = 'rgba(40,60,90,0.14)';
+    ctx.fillStyle = storm ? 'rgba(24,34,64,0.26)' : 'rgba(40,60,90,0.14)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    if (storm && Math.sin(state.time * 0.9) > 0.985) {
+      ctx.fillStyle = 'rgba(230,240,255,0.5)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
   }
 }
