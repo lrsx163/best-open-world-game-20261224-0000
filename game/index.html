@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Aurelia Wilds — Open World Expedition</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" width="1280" height="800" aria-label="Aurelia Wilds open world game"></canvas>
+  <div id="touch-ui" aria-hidden="true">
+    <div id="stick"><div id="stick-knob"></div></div>
+    <div id="touch-buttons">
+      <button data-act="attack" type="button">⚔</button>
+      <button data-act="bow" type="button">➶</button>
+      <button data-act="interact" type="button">E</button>
+      <button data-act="dash" type="button">≫</button>
+      <button data-act="map" type="button">MAP</button>
+    </div>
+  </div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
